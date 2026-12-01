@@ -3,11 +3,11 @@
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [],
-  "latido": null,
+  "latido": "2026-12-01",
   "reinicio_por_verificar": null,
   "reinicios": [],
   "revisiones_sin_cargar": 0,
   "ultimas_alertas": {},
-  "ultimo_codigo": null,
+  "ultimo_codigo": 194,
   "version": 1
 }
