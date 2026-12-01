@@ -1,0 +1,68 @@
+name: Wallbox watchdog
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # para commitear state.json
+  actions: write    # para mantener el workflow habilitado
+
+# Nunca dos revisiones a la vez (evita choques al commitear state.json).
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -q -r requirements.txt
+
+      - name: Revisar cargador
+        env:
+          WALLBOX_USER: ${{ secrets.WALLBOX_USER }}
+          WALLBOX_PASSWORD: ${{ secrets.WALLBOX_PASSWORD }}
+          WALLBOX_CHARGER_ID: ${{ secrets.WALLBOX_CHARGER_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM: ${{ secrets.RESEND_FROM }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          # Variable del repo (no secreto). Si no existe, queda en modo prueba.
+          DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
+        run: python watchdog.py
+
+      - name: Guardar state.json
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state.json
+          if git diff --cached --quiet; then
+            echo "state.json sin cambios."
+            exit 0
+          fi
+          git commit -q -m "Actualizar estado del watchdog"
+          for i in 1 2 3; do
+            git pull -q --rebase && git push -q && exit 0
+            sleep 5
+          done
+          echo "No se pudo subir state.json."
+          exit 1
+
+      - name: Mantener el workflow habilitado
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/watchdog.yml/enable"
