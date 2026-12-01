@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
+    inputs:
+      probar_alertas:
+        description: 'Sólo enviar una alerta de prueba (correo y ntfy), sin revisar el cargador'
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # para commitear state.json
@@ -40,7 +45,7 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           # Variable del repo (no secreto). Si no existe, queda en modo prueba.
           DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
-        run: python watchdog.py
+        run: python watchdog.py ${{ inputs.probar_alertas && '--probar-alertas' || '' }}
 
       - name: Guardar state.json
         if: always()
