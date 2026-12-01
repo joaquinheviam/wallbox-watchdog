@@ -360,11 +360,32 @@ def verificar_reinicio(estado: dict, info: dict, alertas: Alertas, t: datetime) 
         )
 
 
+def probar_alertas() -> int:
+    """Envía una alerta de prueba por correo y ntfy, sin tocar el cargador ni state.json."""
+    t = ahora_utc()
+    alertas = Alertas({"ultimas_alertas": {}}, t)
+    ok_correo = alertas._correo(
+        "[PRUEBA] Wallbox Watchdog: alerta de prueba",
+        f"Si llegó este correo, Resend funciona.\n\nHora: {hora_chile(t)} (Chile)",
+    )
+    ok_ntfy = alertas._ntfy(
+        "[PRUEBA] Wallbox Watchdog: alerta de prueba",
+        f"Si llegó esta notificación, ntfy funciona.\nHora: {hora_chile(t)} (Chile)",
+        "default",
+    )
+    log(f"Prueba de alertas: correo={'ok' if ok_correo else 'FALLÓ'}, ntfy={'ok' if ok_ntfy else 'FALLÓ'}.")
+    resumen_github(f"Prueba de alertas: correo={'ok' if ok_correo else 'FALLÓ'}, "
+                   f"ntfy={'ok' if ok_ntfy else 'FALLÓ'}")
+    return 0 if ok_correo and ok_ntfy else 1
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if "--listar" in sys.argv:
         return listar_cargadores()
+    if "--probar-alertas" in sys.argv:
+        return probar_alertas()
 
     for var in ("WALLBOX_USER", "WALLBOX_PASSWORD", "WALLBOX_CHARGER_ID"):
         if not os.environ.get(var):
