@@ -2,7 +2,8 @@ name: Wallbox watchdog
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    # Desfasado de las horas en punto (GitHub descarta corridas en :00 por congestión).
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
       probar_alertas:
