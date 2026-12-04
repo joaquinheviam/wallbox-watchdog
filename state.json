@@ -1,13 +1,34 @@
 {
-  "en_incidente": false,
+  "en_incidente": true,
   "fallos_lectura": 0,
   "fallos_login": 0,
-  "incidentes": [],
+  "incidentes": [
+    {
+      "codigo": 194,
+      "motivo": "auto conectado pero la carga no parte",
+      "prueba": true,
+      "t": "2026-12-04T22:15:18+00:00"
+    }
+  ],
   "latido": "2026-12-04",
-  "reinicio_por_verificar": null,
-  "reinicios": [],
-  "revisiones_sin_cargar": 1,
-  "ultimas_alertas": {},
+  "reinicio_por_verificar": {
+    "codigo": 194,
+    "motivo": "auto conectado pero la carga no parte",
+    "t": "2026-12-04T22:15:18+00:00"
+  },
+  "reinicios": [
+    {
+      "codigo": 194,
+      "motivo": "auto conectado pero la carga no parte",
+      "ok": true,
+      "prueba": true,
+      "t": "2026-12-04T22:15:18+00:00"
+    }
+  ],
+  "revisiones_sin_cargar": 0,
+  "ultimas_alertas": {
+    "reinicio-2026-12-04T22:15:18+00:00": "2026-12-04T22:15:18+00:00"
+  },
   "ultimo_codigo": 194,
   "version": 1
 }
