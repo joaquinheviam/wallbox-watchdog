@@ -1,6 +1,6 @@
 {
   "en_incidente": false,
-  "fallos_lectura": 0,
+  "fallos_lectura": 1,
   "fallos_login": 0,
   "incidentes": [
     {
@@ -16,7 +16,7 @@
       "t": "2026-12-04T22:45:23+00:00"
     }
   ],
-  "latido": "2026-12-04",
+  "latido": "2026-12-05",
   "reinicio_por_verificar": null,
   "reinicios": [
     {
