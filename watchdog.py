@@ -80,12 +80,15 @@ CODIGOS_ERROR = _set_env("CODIGOS_ERROR", {14, 15, 187})
 # No incluye: batería llena (180/181), pausa (178/182), programada (177/179),
 # colas de power sharing / Power Boost / Eco-Smart (183-186, 188, 189).
 CODIGOS_SIN_CARGAR = _set_env("CODIGOS_SIN_CARGAR", {164})
+# Estados en que el cargador no tiene conexión con la nube de Wallbox.
+CODIGOS_SIN_CONEXION = _set_env("CODIGOS_SIN_CONEXION", {0})
 
 MAX_REINICIOS_HORA = _int_env("MAX_REINICIOS_HORA", 1)
 MAX_REINICIOS_DIA = _int_env("MAX_REINICIOS_DIA", 3)
 REVISIONES_SIN_CARGAR = _int_env("REVISIONES_SIN_CARGAR", 2)
 FALLOS_LOGIN_ALERTA = _int_env("FALLOS_LOGIN_ALERTA", 3)
 HORAS_ENTRE_ALERTAS = _int_env("HORAS_ENTRE_ALERTAS", 6)
+MINUTOS_SIN_CONEXION = _int_env("MINUTOS_SIN_CONEXION", 60)
 VOLTAJE = _int_env("VOLTAJE", 220)
 POTENCIA_MINIMA_KW = 0.1  # "Cargando" con menos que esto cuenta como sin cargar.
 
@@ -140,6 +143,8 @@ ESTADO_INICIAL = {
     "reinicios": [],
     "incidentes": [],
     "reinicio_por_verificar": None,
+    "sin_conexion_desde": None,
+    "aviso_sin_conexion": False,
     "ultimas_alertas": {},
 }
 
@@ -331,12 +336,87 @@ def listar_cargadores() -> int:
     return 0
 
 
+def revisar_conexion(estado: dict, info: dict, alertas: Alertas, t: datetime) -> None:
+    """Avisa si el cargador lleva más de MINUTOS_SIN_CONEXION sin conexión, y cuando vuelve."""
+    desde = estado.get("sin_conexion_desde")
+    if info["codigo"] in CODIGOS_SIN_CONEXION:
+        if not desde:
+            estado["sin_conexion_desde"] = iso(t)
+            log("Cargador sin conexión con la nube de Wallbox.")
+            return
+        minutos = int((t - parse_t(desde)).total_seconds() // 60)
+        log(f"Cargador sin conexión desde las {hora_chile(parse_t(desde))} ({minutos} min).")
+        if minutos >= MINUTOS_SIN_CONEXION:
+            estado["aviso_sin_conexion"] = True
+            alertas.enviar(
+                "sin-conexion",
+                "Wallbox: cargador sin conexión",
+                f"El cargador está sin conexión con la nube de Wallbox desde las "
+                f"{hora_chile(parse_t(desde))} ({minutos} min).\n"
+                "Mientras tanto el watchdog no puede ver ni reiniciar el cargador. "
+                "Revisa el WiFi de la casa o el automático del cargador.",
+                prioridad="high",
+            )
+        return
+
+    if desde:
+        if estado.get("aviso_sin_conexion"):
+            log(f"El cargador volvió a conectarse (sin conexión desde las {hora_chile(parse_t(desde))}).")
+            alertas.enviar(
+                f"conexion-{desde}",
+                "Wallbox: el cargador volvió a conectarse",
+                f"El cargador estuvo sin conexión desde las {hora_chile(parse_t(desde))} "
+                f"hasta las {hora_chile(t)}.\nEstado actual: {texto_estado(info)}.",
+                unica=True,
+            )
+        estado["sin_conexion_desde"] = None
+        estado["aviso_sin_conexion"] = False
+
+
 def verificar_reinicio(estado: dict, info: dict, alertas: Alertas, t: datetime) -> None:
     pendiente = estado.get("reinicio_por_verificar")
     if not pendiente or t - parse_t(pendiente["t"]) < timedelta(minutes=5):
         return
-    estado["reinicio_por_verificar"] = None
     hora = hora_chile(parse_t(pendiente["t"]))
+    cargando = info["codigo"] in CODIGOS_CARGANDO and info["potencia_kw"] >= POTENCIA_MINIMA_KW
+    original = f"Problema original: {pendiente['motivo']} (código {pendiente['codigo']}).\n"
+
+    if info["codigo"] in CODIGOS_SIN_CONEXION:
+        # Tras un reinicio el cargador puede tardar en volver a la nube: se espera hasta 1 h.
+        if t - parse_t(pendiente["t"]) < timedelta(minutes=MINUTOS_SIN_CONEXION):
+            log(f"Verificación pendiente: el cargador aún no vuelve a conectarse tras el reinicio de las {hora}.")
+            return
+        estado["reinicio_por_verificar"] = None
+        log(f"Verificación: no se puede confirmar el reinicio de las {hora}; el cargador sigue sin conexión.")
+        alertas.enviar(
+            f"verificacion-{pendiente['t']}",
+            "Wallbox: el cargador no volvió a conectarse",
+            f"Después del reinicio de las {hora} el cargador no volvió a conectarse a internet.\n"
+            + original + "Revisa el WiFi del cargador o corta y repone el automático.",
+            prioridad="high", unica=True,
+        )
+        # Esta alerta ya cubre la de "sin conexión": se evita repetirla de inmediato.
+        estado["aviso_sin_conexion"] = True
+        estado["ultimas_alertas"]["sin-conexion"] = iso(t)
+        return
+
+    estado["reinicio_por_verificar"] = None
+    if not cargando and info["auto_conectado"] and info["codigo"] not in CODIGOS_ERROR \
+            and not sin_cargar(info):
+        # Ya no está pegado, pero tampoco carga (pausa, batería llena, programada, en cola...).
+        log(f"Verificación: tras el reinicio de las {hora} el auto no está cargando "
+            f"({texto_estado(info)}).")
+        alertas.enviar(
+            f"verificacion-{pendiente['t']}",
+            "Wallbox: el auto sigue sin cargar",
+            f"Después del reinicio de las {hora} el cargador ya no está pegado, pero el auto "
+            f"no está cargando.\n" + original
+            + f"Estado actual: {texto_estado(info)}, {info['potencia_kw']:.1f} kW.\n"
+            "Puede ser normal (batería llena, carga programada o pausada desde la app o el auto).",
+            unica=True,
+        )
+        return
+
     if info["codigo"] in CODIGOS_ERROR or sin_cargar(info):
         log(f"Verificación: el reinicio de las {hora} NO resolvió el problema.")
         alertas.enviar(
@@ -348,7 +428,7 @@ def verificar_reinicio(estado: dict, info: dict, alertas: Alertas, t: datetime) 
             prioridad="high", unica=True,
         )
     else:
-        resultado = "funcionó" if info["auto_conectado"] else "parece haber funcionado (el auto ya no está conectado)"
+        resultado = "funcionó" if cargando else "parece haber funcionado (el auto ya no está conectado)"
         log(f"Verificación: el reinicio de las {hora} {resultado}.")
         alertas.enviar(
             f"verificacion-{pendiente['t']}",
@@ -465,7 +545,8 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
                    f"auto {'conectado' if info['auto_conectado'] else 'no conectado'}")
     estado["ultimo_codigo"] = info["codigo"]
 
-    # 3. ¿Funcionó el reinicio anterior?
+    # 3. ¿Está conectado a internet? ¿Funcionó el reinicio anterior?
+    revisar_conexion(estado, info, alertas, t)
     verificar_reinicio(estado, info, alertas, t)
 
     # 4. ¿Hay que reiniciar?

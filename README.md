@@ -28,9 +28,10 @@ le llegan.
 
 ## Alertas
 
-Por correo (Resend) y al celular (ntfy). Avisa cuando reinicia, si el reinicio funcionó, con prioridad alta
-si hay 2 o más fallas en 24 horas, si se alcanza el límite de reinicios y si falla el login 3 veces
-seguidas. La misma alerta no se repite antes de 6 horas. En modo prueba llevan el prefijo «[PRUEBA]».
+Por correo (Resend) y al celular (ntfy). Avisa cuando reinicia, si el reinicio funcionó (o si después el
+auto sigue sin cargar, por ejemplo en pausa), con prioridad alta si hay 2 o más fallas en 24 horas, si se
+alcanza el límite de reinicios, si falla el login 3 veces seguidas y si el cargador lleva más de 60 minutos
+sin conexión a internet (y otra vez cuando vuelve). La misma alerta no se repite antes de 6 horas. En modo prueba llevan el prefijo «[PRUEBA]».
 
 ## Modo prueba
 
