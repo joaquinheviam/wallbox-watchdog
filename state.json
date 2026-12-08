@@ -1,4 +1,5 @@
 {
+  "aviso_sin_conexion": false,
   "en_incidente": false,
   "fallos_lectura": 0,
   "fallos_login": 0,
@@ -41,6 +42,7 @@
     }
   ],
   "revisiones_sin_cargar": 0,
+  "sin_conexion_desde": null,
   "ultimas_alertas": {
     "reinicio-2026-12-04T22:15:18+00:00": "2026-12-04T22:15:18+00:00",
     "reinicio-2026-12-05T04:45:17+00:00": "2026-12-05T04:45:17+00:00",
