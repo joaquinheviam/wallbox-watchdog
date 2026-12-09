@@ -2,7 +2,7 @@
   "aviso_sin_conexion": false,
   "en_incidente": false,
   "fallos_lectura": 0,
-  "fallos_login": 0,
+  "fallos_login": 1,
   "incidentes": [
     {
       "codigo": 194,
