@@ -1,6 +1,6 @@
 {
   "aviso_sin_conexion": false,
-  "en_incidente": false,
+  "en_incidente": true,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
@@ -9,10 +9,20 @@
       "motivo": "auto conectado pero la carga no parte",
       "prueba": true,
       "t": "2026-12-05T04:45:17+00:00"
+    },
+    {
+      "codigo": 194,
+      "motivo": "auto conectado pero la carga no parte",
+      "prueba": false,
+      "t": "2026-12-11T23:00:28+00:00"
     }
   ],
   "latido": "2026-12-11",
-  "reinicio_por_verificar": null,
+  "reinicio_por_verificar": {
+    "codigo": 194,
+    "motivo": "auto conectado pero la carga no parte",
+    "t": "2026-12-11T23:00:28+00:00"
+  },
   "reinicios": [
     {
       "codigo": 194,
@@ -20,12 +30,20 @@
       "ok": true,
       "prueba": true,
       "t": "2026-12-05T04:45:17+00:00"
+    },
+    {
+      "codigo": 194,
+      "motivo": "auto conectado pero la carga no parte",
+      "ok": true,
+      "prueba": false,
+      "t": "2026-12-11T23:00:28+00:00"
     }
   ],
-  "revisiones_sin_cargar": 1,
+  "revisiones_sin_cargar": 0,
   "sin_conexion_desde": null,
   "ultimas_alertas": {
     "reinicio-2026-12-05T04:45:17+00:00": "2026-12-05T04:45:17+00:00",
+    "reinicio-2026-12-11T23:00:28+00:00": "2026-12-11T23:00:28+00:00",
     "verificacion-2026-12-05T04:45:17+00:00": "2026-12-05T05:00:22+00:00"
   },
   "ultimo_codigo": 194,
