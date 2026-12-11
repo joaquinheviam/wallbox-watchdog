@@ -32,9 +32,8 @@
   "sin_conexion_desde": null,
   "ultimas_alertas": {
     "reinicio-2026-12-05T04:45:17+00:00": "2026-12-05T04:45:17+00:00",
-    "verificacion-2026-12-04T22:15:18+00:00": "2026-12-04T22:30:25+00:00",
     "verificacion-2026-12-05T04:45:17+00:00": "2026-12-05T05:00:22+00:00"
   },
-  "ultimo_codigo": 194,
+  "ultimo_codigo": 181,
   "version": 1
 }
