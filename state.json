@@ -8,12 +8,6 @@
       "codigo": 194,
       "motivo": "auto conectado pero la carga no parte",
       "prueba": true,
-      "t": "2026-12-04T22:15:18+00:00"
-    },
-    {
-      "codigo": 194,
-      "motivo": "auto conectado pero la carga no parte",
-      "prueba": true,
       "t": "2026-12-04T22:45:23+00:00"
     },
     {
@@ -31,20 +25,12 @@
       "motivo": "auto conectado pero la carga no parte",
       "ok": true,
       "prueba": true,
-      "t": "2026-12-04T22:15:18+00:00"
-    },
-    {
-      "codigo": 194,
-      "motivo": "auto conectado pero la carga no parte",
-      "ok": true,
-      "prueba": true,
       "t": "2026-12-05T04:45:17+00:00"
     }
   ],
   "revisiones_sin_cargar": 0,
   "sin_conexion_desde": null,
   "ultimas_alertas": {
-    "reinicio-2026-12-04T22:15:18+00:00": "2026-12-04T22:15:18+00:00",
     "reinicio-2026-12-05T04:45:17+00:00": "2026-12-05T04:45:17+00:00",
     "verificacion-2026-12-04T22:15:18+00:00": "2026-12-04T22:30:25+00:00",
     "verificacion-2026-12-05T04:45:17+00:00": "2026-12-05T05:00:22+00:00"
