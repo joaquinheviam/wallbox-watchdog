@@ -2,7 +2,7 @@
   "aviso_sin_conexion": false,
   "en_incidente": false,
   "fallos_lectura": 0,
-  "fallos_login": 0,
+  "fallos_login": 1,
   "incidentes": [
     {
       "codigo": 194,
@@ -23,7 +23,7 @@
       "t": "2026-12-05T04:45:17+00:00"
     }
   ],
-  "latido": "2026-12-10",
+  "latido": "2026-12-11",
   "reinicio_por_verificar": null,
   "reinicios": [
     {
