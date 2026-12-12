@@ -2,7 +2,7 @@
   "aviso_sin_conexion": false,
   "en_incidente": false,
   "fallos_lectura": 0,
-  "fallos_login": 1,
+  "fallos_login": 0,
   "incidentes": [
     {
       "codigo": 194,
@@ -43,6 +43,6 @@
     "verificacion-2026-12-05T04:45:17+00:00": "2026-12-05T05:00:22+00:00",
     "verificacion-2026-12-11T23:00:28+00:00": "2026-12-11T23:15:19+00:00"
   },
-  "ultimo_codigo": 161,
+  "ultimo_codigo": 194,
   "version": 1
 }
