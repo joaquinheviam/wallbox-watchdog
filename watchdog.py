@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -89,6 +90,13 @@ REVISIONES_SIN_CARGAR = _int_env("REVISIONES_SIN_CARGAR", 2)
 FALLOS_LOGIN_ALERTA = _int_env("FALLOS_LOGIN_ALERTA", 3)
 HORAS_ENTRE_ALERTAS = _int_env("HORAS_ENTRE_ALERTAS", 6)
 MINUTOS_SIN_CONEXION = _int_env("MINUTOS_SIN_CONEXION", 60)
+REVISIONES_CARGA_LENTA = _int_env("REVISIONES_CARGA_LENTA", 3)
+FRACCION_CARGA_LENTA = 0.5   # "Lenta" = menos de la mitad de la corriente permitida.
+SEGUNDOS_PAUSA = _int_env("SEGUNDOS_PAUSA", 20)
+INTENTOS_API = 3             # Login y lectura: 1 intento + 2 reintentos.
+ESPERAS_REINTENTO = (5, 15)  # Segundos entre reintentos.
+# Errores HTTP que no se reintentan (credenciales o pedido malo: reintentar no sirve).
+HTTP_SIN_REINTENTO = {400, 401, 403}
 VOLTAJE = _int_env("VOLTAJE", 220)
 POTENCIA_MINIMA_KW = 0.1  # "Cargando" con menos que esto cuenta como sin cargar.
 
@@ -98,7 +106,7 @@ DRY_RUN = os.environ.get("DRY_RUN", "true").strip().lower() not in {"false", "0"
 _SECRETOS = [
     os.environ.get(n, "")
     for n in ("WALLBOX_USER", "WALLBOX_PASSWORD", "WALLBOX_CHARGER_ID",
-              "RESEND_API_KEY", "ALERT_EMAIL", "NTFY_TOPIC")
+              "RESEND_API_KEY", "ALERT_EMAIL", "NTFY_TOPIC", "HEALTHCHECK_URL")
 ]
 
 
@@ -145,6 +153,11 @@ ESTADO_INICIAL = {
     "reinicio_por_verificar": None,
     "sin_conexion_desde": None,
     "aviso_sin_conexion": False,
+    "paso_sin_cargar": 0,
+    "accion_por_verificar": None,
+    "revisiones_carga_lenta": 0,
+    "ultima_corriente_max": None,
+    "resultados": {},
     "ultimas_alertas": {},
 }
 
@@ -336,6 +349,165 @@ def listar_cargadores() -> int:
     return 0
 
 
+def http_de(e: Exception):
+    return getattr(getattr(e, "response", None), "status_code", None)
+
+
+def con_reintentos(fn, nombre: str):
+    """Llama a fn; ante errores pasajeros de la nube (5xx, 404, cortes) reintenta 2 veces."""
+    for intento in range(INTENTOS_API):
+        try:
+            return fn()
+        except Exception as e:  # noqa: BLE001
+            codigo = http_de(e)
+            if codigo in HTTP_SIN_REINTENTO or intento == INTENTOS_API - 1:
+                raise
+            espera = ESPERAS_REINTENTO[min(intento, len(ESPERAS_REINTENTO) - 1)]
+            log(f"{nombre}: falló ({type(e).__name__}, HTTP {codigo}); reintento en {espera} s.")
+            time.sleep(espera)
+
+
+def contar(estado: dict, accion: str, resultado: str) -> None:
+    """Lleva la cuenta histórica de qué acción resolvió (ok), no resolvió (no) o quedó dudosa (otro)."""
+    if DRY_RUN:
+        accion = f"{accion} (prueba)"
+    r = estado.setdefault("resultados", {}).setdefault(accion, {"ok": 0, "no": 0, "otro": 0})
+    r[resultado] = r.get(resultado, 0) + 1
+
+
+NOMBRE_ACCION = {"reanudar": "reanudar la carga", "pausar_reanudar": "pausar y reanudar la carga"}
+
+
+def accion_suave(cliente, cid: str, accion: str, estado: dict, alertas: Alertas, t: datetime) -> None:
+    """Intenta destrabar la carga sin reiniciar el cargador."""
+    texto = NOMBRE_ACCION[accion]
+    if DRY_RUN:
+        log(f"[PRUEBA] Se intentaría {texto} (antes de reiniciar).")
+    else:
+        log(f"Intento sin reiniciar: {texto}.")
+        try:
+            if accion == "pausar_reanudar":
+                cliente.pauseChargingSession(cid)
+                time.sleep(SEGUNDOS_PAUSA)
+            cliente.resumeChargingSession(cid)
+            log("Wallbox aceptó la orden.")
+        except Exception as e:  # noqa: BLE001
+            log(f"Wallbox rechazó la orden ({type(e).__name__}, HTTP {http_de(e)}).")
+            if accion == "pausar_reanudar":
+                alertas.enviar(
+                    "pausa-atascada",
+                    "Wallbox: la carga pudo quedar en pausa",
+                    "El watchdog pausó la carga para destrabarla, pero Wallbox rechazó la orden de "
+                    "reanudar. Revisa la app y reanuda a mano si quedó en pausa.",
+                    prioridad="high",
+                )
+            return
+    estado["accion_por_verificar"] = {"t": iso(t), "accion": accion}
+
+
+def verificar_accion(cliente, cid: str, estado: dict, info: dict, alertas: Alertas, t: datetime) -> None:
+    """Revisa si la acción suave de la corrida anterior destrabó la carga."""
+    pendiente = estado.get("accion_por_verificar")
+    if not pendiente:
+        return
+    estado["accion_por_verificar"] = None
+    accion, texto = pendiente["accion"], NOMBRE_ACCION[pendiente["accion"]]
+    cargando = info["codigo"] in CODIGOS_CARGANDO and info["potencia_kw"] >= POTENCIA_MINIMA_KW
+    if cargando:
+        contar(estado, accion, "ok")
+        estado["paso_sin_cargar"] = 0
+        log(f"Verificación: {texto} destrabó la carga ({info['potencia_kw']:.1f} kW).")
+        alertas.enviar(
+            f"accion-{pendiente['t']}",
+            "Wallbox: carga destrabada sin reiniciar",
+            f"El auto estaba conectado sin cargar. El watchdog intentó {texto} y la carga volvió "
+            f"({info['potencia_kw']:.1f} kW). No hizo falta reiniciar el cargador.",
+            unica=True,
+        )
+    elif sin_cargar(info) or info["codigo"] in CODIGOS_ERROR:
+        contar(estado, accion, "no")
+        log(f"Verificación: {texto} no destrabó la carga.")
+    else:
+        contar(estado, accion, "otro")
+        log(f"Verificación: tras {texto} el estado es {texto_estado(info)}.")
+        # Si quedó en pausa por nuestra culpa, se reanuda una vez más.
+        if accion == "pausar_reanudar" and info["codigo"] in {178, 182} and not DRY_RUN:
+            try:
+                cliente.resumeChargingSession(cid)
+                log("La carga quedó en pausa: se envió otra orden de reanudar.")
+            except Exception as e:  # noqa: BLE001
+                log(f"No se pudo reanudar ({type(e).__name__}, HTTP {http_de(e)}).")
+                alertas.enviar(
+                    "pausa-atascada",
+                    "Wallbox: la carga pudo quedar en pausa",
+                    "Tras pausar y reanudar, la carga quedó en pausa y Wallbox rechazó otra orden "
+                    "de reanudar. Revisa la app y reanuda a mano.",
+                    prioridad="high",
+                )
+
+
+def _numero(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def revisar_carga_lenta(estado: dict, info: dict, alertas: Alertas) -> None:
+    """Sólo avisa: carga con menos de la mitad de la corriente permitida durante varias revisiones."""
+    limites = [v for v in (_numero(info["corriente_max_a"]), _numero(info["disponible_a"])) if v]
+    cargando = info["codigo"] in CODIGOS_CARGANDO and info["potencia_kw"] >= POTENCIA_MINIMA_KW
+    if not cargando or not limites:
+        estado["revisiones_carga_lenta"] = 0
+        return
+    esperado_kw = min(limites) * VOLTAJE / 1000
+    if info["potencia_kw"] >= FRACCION_CARGA_LENTA * esperado_kw:
+        estado["revisiones_carga_lenta"] = 0
+        return
+    estado["revisiones_carga_lenta"] += 1
+    n = estado["revisiones_carga_lenta"]
+    log(f"Carga lenta: {info['potencia_kw']:.1f} kW de ~{esperado_kw:.1f} kW posibles "
+        f"(revisión {n} de {REVISIONES_CARGA_LENTA}).")
+    if n >= REVISIONES_CARGA_LENTA:
+        alertas.enviar(
+            "carga-lenta",
+            "Wallbox: carga más lenta de lo normal",
+            f"Lleva {n} revisiones seguidas cargando a {info['potencia_kw']:.1f} kW, cuando el "
+            f"cargador permite ~{esperado_kw:.1f} kW ({min(limites):.0f} A).\n"
+            "Puede ser normal al final de la carga o si el auto limita la corriente. "
+            "El watchdog no hace nada en este caso: sólo avisa.",
+        )
+
+
+def revisar_corriente(estado: dict, info: dict, alertas: Alertas) -> None:
+    """Sólo avisa si la corriente máxima configurada bajó respecto de la revisión anterior."""
+    actual = _numero(info["corriente_max_a"])
+    anterior = _numero(estado.get("ultima_corriente_max"))
+    if actual is None:
+        return
+    if anterior is not None and actual < anterior:
+        log(f"La corriente máxima bajó de {anterior:.0f} A a {actual:.0f} A.")
+        alertas.enviar(
+            "corriente-max",
+            "Wallbox: bajó la corriente máxima",
+            f"La corriente máxima del cargador bajó de {anterior:.0f} A a {actual:.0f} A.\n"
+            "Si no la cambiaste tú, revisa en la app Eco-Smart, Power Boost y los horarios. "
+            "El watchdog no la modifica: sólo avisa.",
+        )
+    estado["ultima_corriente_max"] = actual
+
+
+def ping_healthcheck(codigo_salida: int) -> None:
+    """Avisa a healthchecks.io que la revisión corrió (si no llega el ping, ellos alertan)."""
+    url = os.environ.get("HEALTHCHECK_URL", "").strip()
+    if not url:
+        return
+    try:
+        requests.get(url.rstrip("/") + ("" if codigo_salida == 0 else "/fail"), timeout=10)
+    except requests.RequestException as e:
+        log(f"AVISO: no se pudo avisar a healthchecks ({type(e).__name__}).")
+
+
 def revisar_conexion(estado: dict, info: dict, alertas: Alertas, t: datetime) -> None:
     """Avisa si el cargador lleva más de MINUTOS_SIN_CONEXION sin conexión, y cuando vuelve."""
     desde = estado.get("sin_conexion_desde")
@@ -387,6 +559,7 @@ def verificar_reinicio(estado: dict, info: dict, alertas: Alertas, t: datetime) 
             log(f"Verificación pendiente: el cargador aún no vuelve a conectarse tras el reinicio de las {hora}.")
             return
         estado["reinicio_por_verificar"] = None
+        contar(estado, "reiniciar", "otro")
         log(f"Verificación: no se puede confirmar el reinicio de las {hora}; el cargador sigue sin conexión.")
         alertas.enviar(
             f"verificacion-{pendiente['t']}",
@@ -404,6 +577,7 @@ def verificar_reinicio(estado: dict, info: dict, alertas: Alertas, t: datetime) 
     if not cargando and info["auto_conectado"] and info["codigo"] not in CODIGOS_ERROR \
             and not sin_cargar(info):
         # Ya no está pegado, pero tampoco carga (pausa, batería llena, programada, en cola...).
+        contar(estado, "reiniciar", "otro")
         log(f"Verificación: tras el reinicio de las {hora} el auto no está cargando "
             f"({texto_estado(info)}).")
         alertas.enviar(
@@ -418,6 +592,7 @@ def verificar_reinicio(estado: dict, info: dict, alertas: Alertas, t: datetime) 
         return
 
     if info["codigo"] in CODIGOS_ERROR or sin_cargar(info):
+        contar(estado, "reiniciar", "no")
         log(f"Verificación: el reinicio de las {hora} NO resolvió el problema.")
         alertas.enviar(
             f"verificacion-{pendiente['t']}",
@@ -429,6 +604,7 @@ def verificar_reinicio(estado: dict, info: dict, alertas: Alertas, t: datetime) 
         )
     else:
         resultado = "funcionó" if cargando else "parece haber funcionado (el auto ya no está conectado)"
+        contar(estado, "reiniciar", "ok" if cargando else "otro")
         log(f"Verificación: el reinicio de las {hora} {resultado}.")
         alertas.enviar(
             f"verificacion-{pendiente['t']}",
@@ -479,10 +655,12 @@ def main() -> int:
     alertas = Alertas(estado, t)
     log(f"Watchdog Wallbox. Modo: {'PRUEBA (DRY_RUN)' if DRY_RUN else 'REAL'}.")
 
+    codigo_salida = 1
     try:
         codigo_salida = revisar(Wallbox, estado, alertas, t)
     finally:
         guardar_estado(estado, t)
+        ping_healthcheck(codigo_salida)
     return codigo_salida
 
 
@@ -492,7 +670,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
 
     # 1. Login.
     try:
-        cliente.authenticate()
+        con_reintentos(cliente.authenticate, "Login")
     except Exception as e:  # noqa: BLE001 - cualquier falla de login cuenta
         estado["fallos_login"] += 1
         codigo_http = getattr(getattr(e, "response", None), "status_code", None)
@@ -514,7 +692,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
 
     # 2. Estado del cargador.
     try:
-        info = interpretar(cliente.getChargerStatus(cid))
+        info = interpretar(con_reintentos(lambda: cliente.getChargerStatus(cid), "Lectura"))
     except Exception as e:  # noqa: BLE001
         estado["fallos_lectura"] += 1
         codigo_http = getattr(getattr(e, "response", None), "status_code", None)
@@ -548,6 +726,11 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
     # 3. ¿Está conectado a internet? ¿Funcionó el reinicio anterior?
     revisar_conexion(estado, info, alertas, t)
     verificar_reinicio(estado, info, alertas, t)
+    verificar_accion(cliente, cid, estado, info, alertas, t)
+
+    # Sólo avisos (el watchdog no actúa): carga lenta y corriente máxima reducida.
+    revisar_carga_lenta(estado, info, alertas)
+    revisar_corriente(estado, info, alertas)
 
     # 4. ¿Hay que reiniciar?
     motivo = None
@@ -557,7 +740,8 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
     elif sin_cargar(info):
         estado["revisiones_sin_cargar"] += 1
         n = estado["revisiones_sin_cargar"]
-        log(f"Auto conectado y sin cargar: revisión {n} de {REVISIONES_SIN_CARGAR}.")
+        log(f"Auto conectado y sin cargar: revisión {n}"
+            + (f" de {REVISIONES_SIN_CARGAR}." if n <= REVISIONES_SIN_CARGAR else "."))
         if n >= REVISIONES_SIN_CARGAR:
             motivo = "auto conectado pero la carga no parte"
     else:
@@ -565,6 +749,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
 
     if not motivo:
         estado["en_incidente"] = False
+        estado["paso_sin_cargar"] = 0
         log("Decisión: no hace falta reiniciar.")
         return 0
 
@@ -575,6 +760,19 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
                                      "prueba": DRY_RUN})
     n_incidentes = len(incidentes_en(estado, t, 24))
     repetido = max(n_incidentes, len(reinicios_en(estado, t, 24)) + 1) >= 2
+
+    # 5a. Si la carga no parte, primero se intenta sin reiniciar: reanudar y luego pausar y reanudar.
+    pasos_suaves = ("reanudar", "pausar_reanudar")
+    paso = estado.get("paso_sin_cargar", 0)
+    if motivo == "auto conectado pero la carga no parte" and paso < len(pasos_suaves):
+        accion_suave(cliente, cid, pasos_suaves[paso], estado, alertas, t)
+        estado["paso_sin_cargar"] = paso + 1
+        log("Decisión: se intentó sin reiniciar; se revisa de nuevo en la próxima corrida.")
+        return 0
+    intentos_previos = (
+        "\nAntes se intentó reanudar y luego pausar y reanudar, sin éxito."
+        if motivo == "auto conectado pero la carga no parte" else ""
+    )
 
     # 5. Protección anti-bucle.
     if len(reinicios_en(estado, t, 24)) >= MAX_REINICIOS_DIA:
@@ -610,6 +808,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
     estado["reinicios"].append({"t": iso(t), "codigo": info["codigo"], "motivo": motivo,
                                 "prueba": DRY_RUN, "ok": ok})
     estado["revisiones_sin_cargar"] = 0
+    estado["paso_sin_cargar"] = 0
     if ok:
         estado["reinicio_por_verificar"] = {"t": iso(t), "codigo": info["codigo"], "motivo": motivo}
 
@@ -619,6 +818,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
         f"Estado: {texto_estado(info)}"
         + (f" | API: {info['descripcion_api']}" if info["descripcion_api"] else "")
         + (f"\nCampos de error: {info['errores']}" if info["errores"] else "")
+        + intentos_previos
         + f"\nReinicio: {detalle}."
         + ("\nSe confirmará si funcionó en la próxima revisión (unos 15 minutos)." if ok else "")
         + f"\nReinicios en 24 h: {n_reinicios} de {MAX_REINICIOS_DIA}. Incidentes en 24 h: {n_incidentes}."

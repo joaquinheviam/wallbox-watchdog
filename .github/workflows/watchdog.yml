@@ -23,7 +23,8 @@ concurrency:
 jobs:
   revisar:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    # Holgura para los reintentos ante errores pasajeros de la nube de Wallbox.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
 
@@ -44,6 +45,8 @@ jobs:
           RESEND_FROM: ${{ secrets.RESEND_FROM }}
           ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          # Opcional: URL de ping de healthchecks.io (avisa si el watchdog deja de correr).
+          HEALTHCHECK_URL: ${{ secrets.HEALTHCHECK_URL }}
           # Variable del repo (no secreto). Si no existe, queda en modo prueba.
           DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
         run: python watchdog.py ${{ inputs.probar_alertas && '--probar-alertas' || '' }}
