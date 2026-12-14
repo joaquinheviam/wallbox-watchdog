@@ -55,10 +55,10 @@
       "otro": 0
     }
   },
-  "revisiones_carga_lenta": 1,
-  "revisiones_sin_cargar": 0,
+  "revisiones_carga_lenta": 0,
+  "revisiones_sin_cargar": 1,
   "sin_conexion_desde": null,
-  "ultima_corriente_max": 21.0,
+  "ultima_corriente_max": 32.0,
   "ultimas_alertas": {
     "accion-2026-12-14T02:00:24+00:00": "2026-12-14T02:15:20+00:00",
     "carga-lenta": "2026-12-14T22:30:25+00:00",
