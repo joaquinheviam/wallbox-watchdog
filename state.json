@@ -1,7 +1,7 @@
 {
   "accion_por_verificar": null,
   "aviso_sin_conexion": false,
-  "en_incidente": true,
+  "en_incidente": false,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
@@ -49,7 +49,7 @@
     }
   ],
   "latido": "2026-12-15",
-  "limite_avisado": true,
+  "limite_avisado": false,
   "paso_sin_cargar": 0,
   "reinicio_por_verificar": null,
   "reinicios": [
@@ -95,7 +95,7 @@
     }
   },
   "revisiones_carga_lenta": 0,
-  "revisiones_sin_cargar": 0,
+  "revisiones_sin_cargar": 1,
   "sin_conexion_desde": null,
   "ultima_corriente_max": 32.0,
   "ultimas_alertas": {
@@ -113,6 +113,6 @@
     "verificacion-2026-12-15T03:30:22+00:00": "2026-12-15T03:45:18+00:00",
     "verificacion-2026-12-15T04:30:24+00:00": "2026-12-15T04:45:17+00:00"
   },
-  "ultimo_codigo": 14,
+  "ultimo_codigo": 194,
   "version": 1
 }
