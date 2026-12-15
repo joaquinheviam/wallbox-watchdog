@@ -49,6 +49,7 @@
     }
   ],
   "latido": "2026-12-15",
+  "limite_avisado": true,
   "paso_sin_cargar": 0,
   "reinicio_por_verificar": null,
   "reinicios": [
@@ -113,6 +114,5 @@
     "verificacion-2026-12-15T04:30:24+00:00": "2026-12-15T04:45:17+00:00"
   },
   "ultimo_codigo": 14,
-  "version": 1,
-  "limite_avisado": true
+  "version": 1
 }
