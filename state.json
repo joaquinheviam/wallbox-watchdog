@@ -113,5 +113,6 @@
     "verificacion-2026-12-15T04:30:24+00:00": "2026-12-15T04:45:17+00:00"
   },
   "ultimo_codigo": 14,
-  "version": 1
+  "version": 1,
+  "limite_avisado": true
 }

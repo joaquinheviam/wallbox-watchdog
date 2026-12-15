@@ -158,6 +158,7 @@ ESTADO_INICIAL = {
     "revisiones_carga_lenta": 0,
     "ultima_corriente_max": None,
     "resultados": {},
+    "limite_avisado": False,
     "ultimas_alertas": {},
 }
 
@@ -750,6 +751,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
     if not motivo:
         estado["en_incidente"] = False
         estado["paso_sin_cargar"] = 0
+        estado["limite_avisado"] = False
         log("Decisión: no hace falta reiniciar.")
         return 0
 
@@ -777,6 +779,12 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
     # 5. Protección anti-bucle.
     if len(reinicios_en(estado, t, 24)) >= MAX_REINICIOS_DIA:
         log(f"LÍMITE: ya hubo {MAX_REINICIOS_DIA} reinicios en 24 h. No se reinicia más.")
+        # Un solo aviso (y una sola corrida en rojo) por episodio: después, silencio
+        # hasta que el problema se resuelva.
+        if estado.get("limite_avisado"):
+            log("Aviso de límite ya enviado en este episodio: no se repite.")
+            return 0
+        estado["limite_avisado"] = True
         alertas.enviar(
             "limite",
             "Wallbox: límite de reinicios alcanzado",
@@ -784,7 +792,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
             f"Ya se reinició {MAX_REINICIOS_DIA} veces en 24 horas, así que el watchdog dejó de "
             "reiniciar para no entrar en un bucle. Revisa el cargador en persona "
             "(si es error 102 o se repite, corta y repone el automático).",
-            prioridad="urgent",
+            prioridad="urgent", unica=True,
         )
         return 1
     if len(reinicios_en(estado, t, 1)) >= MAX_REINICIOS_HORA:
