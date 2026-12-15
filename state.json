@@ -1,7 +1,7 @@
 {
   "accion_por_verificar": null,
   "aviso_sin_conexion": false,
-  "en_incidente": false,
+  "en_incidente": true,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
@@ -40,6 +40,12 @@
       "motivo": "auto conectado pero la carga no parte",
       "prueba": false,
       "t": "2026-12-15T03:00:25+00:00"
+    },
+    {
+      "codigo": 14,
+      "motivo": "cargador en estado de error",
+      "prueba": false,
+      "t": "2026-12-15T07:00:35+00:00"
     }
   ],
   "latido": "2026-12-15",
@@ -89,7 +95,7 @@
   },
   "revisiones_carga_lenta": 0,
   "revisiones_sin_cargar": 0,
-  "sin_conexion_desde": "2026-12-15T06:45:22+00:00",
+  "sin_conexion_desde": null,
   "ultima_corriente_max": 32.0,
   "ultimas_alertas": {
     "accion-2026-12-14T02:00:24+00:00": "2026-12-14T02:15:20+00:00",
@@ -106,6 +112,6 @@
     "verificacion-2026-12-15T03:30:22+00:00": "2026-12-15T03:45:18+00:00",
     "verificacion-2026-12-15T04:30:24+00:00": "2026-12-15T04:45:17+00:00"
   },
-  "ultimo_codigo": 0,
+  "ultimo_codigo": 14,
   "version": 1
 }
