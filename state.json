@@ -1,8 +1,5 @@
 {
-  "accion_por_verificar": {
-    "accion": "pausar_reanudar",
-    "t": "2026-12-16T18:00:36+00:00"
-  },
+  "accion_por_verificar": null,
   "aviso_sin_conexion": false,
   "en_incidente": true,
   "fallos_lectura": 0,
@@ -59,8 +56,12 @@
   ],
   "latido": "2026-12-16",
   "limite_avisado": false,
-  "paso_sin_cargar": 2,
-  "reinicio_por_verificar": null,
+  "paso_sin_cargar": 0,
+  "reinicio_por_verificar": {
+    "codigo": 194,
+    "motivo": "auto conectado pero la carga no parte",
+    "t": "2026-12-16T18:15:21+00:00"
+  },
   "reinicios": [
     {
       "codigo": 194,
@@ -89,11 +90,18 @@
       "ok": true,
       "prueba": false,
       "t": "2026-12-15T04:30:24+00:00"
+    },
+    {
+      "codigo": 194,
+      "motivo": "auto conectado pero la carga no parte",
+      "ok": true,
+      "prueba": false,
+      "t": "2026-12-16T18:15:21+00:00"
     }
   ],
   "resultados": {
     "pausar_reanudar": {
-      "no": 2,
+      "no": 3,
       "ok": 2,
       "otro": 0
     },
@@ -104,7 +112,7 @@
     }
   },
   "revisiones_carga_lenta": 0,
-  "revisiones_sin_cargar": 3,
+  "revisiones_sin_cargar": 0,
   "sin_conexion_desde": null,
   "ultima_corriente_max": 32.0,
   "ultimas_alertas": {
@@ -118,6 +126,7 @@
     "reinicio-2026-12-14T21:45:22+00:00": "2026-12-14T21:45:22+00:00",
     "reinicio-2026-12-15T03:30:22+00:00": "2026-12-15T03:30:22+00:00",
     "reinicio-2026-12-15T04:30:24+00:00": "2026-12-15T04:30:24+00:00",
+    "reinicio-2026-12-16T18:15:21+00:00": "2026-12-16T18:15:21+00:00",
     "sin-conexion": "2026-12-16T05:45:18+00:00",
     "verificacion-2026-12-11T23:00:28+00:00": "2026-12-11T23:15:19+00:00",
     "verificacion-2026-12-14T21:45:22+00:00": "2026-12-14T22:00:29+00:00",
