@@ -1,10 +1,7 @@
 {
-  "accion_por_verificar": {
-    "accion": "pausar_reanudar",
-    "t": "2026-12-17T03:00:34+00:00"
-  },
+  "accion_por_verificar": null,
   "aviso_sin_conexion": false,
-  "en_incidente": true,
+  "en_incidente": false,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
@@ -71,7 +68,7 @@
   ],
   "latido": "2026-12-17",
   "limite_avisado": false,
-  "paso_sin_cargar": 2,
+  "paso_sin_cargar": 0,
   "reinicio_por_verificar": null,
   "reinicios": [
     {
@@ -113,7 +110,7 @@
   "resultados": {
     "pausar_reanudar": {
       "no": 3,
-      "ok": 2,
+      "ok": 3,
       "otro": 1
     },
     "reiniciar": {
@@ -123,12 +120,13 @@
     }
   },
   "revisiones_carga_lenta": 0,
-  "revisiones_sin_cargar": 3,
+  "revisiones_sin_cargar": 0,
   "sin_conexion_desde": null,
   "ultima_corriente_max": 27.0,
   "ultimas_alertas": {
     "accion-2026-12-14T02:00:24+00:00": "2026-12-14T02:15:20+00:00",
     "accion-2026-12-15T01:45:26+00:00": "2026-12-15T02:00:27+00:00",
+    "accion-2026-12-17T03:00:34+00:00": "2026-12-17T03:09:39+00:00",
     "carga-lenta": "2026-12-14T22:30:25+00:00",
     "conexion-2026-12-15T22:30:24+00:00": "2026-12-16T10:15:22+00:00",
     "corriente-max": "2026-12-16T18:30:35+00:00",
