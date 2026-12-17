@@ -119,7 +119,7 @@
       "otro": 0
     }
   },
-  "revisiones_carga_lenta": 0,
+  "revisiones_carga_lenta": 1,
   "revisiones_sin_cargar": 0,
   "sin_conexion_desde": null,
   "ultima_corriente_max": 27.0,
