@@ -1,10 +1,7 @@
 {
-  "accion_por_verificar": {
-    "accion": "pausar_reanudar",
-    "t": "2026-12-17T01:45:21+00:00"
-  },
+  "accion_por_verificar": null,
   "aviso_sin_conexion": false,
-  "en_incidente": true,
+  "en_incidente": false,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
@@ -65,7 +62,7 @@
   ],
   "latido": "2026-12-16",
   "limite_avisado": false,
-  "paso_sin_cargar": 2,
+  "paso_sin_cargar": 0,
   "reinicio_por_verificar": null,
   "reinicios": [
     {
@@ -108,7 +105,7 @@
     "pausar_reanudar": {
       "no": 3,
       "ok": 2,
-      "otro": 0
+      "otro": 1
     },
     "reiniciar": {
       "no": 2,
@@ -117,7 +114,7 @@
     }
   },
   "revisiones_carga_lenta": 0,
-  "revisiones_sin_cargar": 3,
+  "revisiones_sin_cargar": 0,
   "sin_conexion_desde": null,
   "ultima_corriente_max": 21.0,
   "ultimas_alertas": {
@@ -139,6 +136,6 @@
     "verificacion-2026-12-15T04:30:24+00:00": "2026-12-15T04:45:17+00:00",
     "verificacion-2026-12-16T18:15:21+00:00": "2026-12-16T18:30:35+00:00"
   },
-  "ultimo_codigo": 194,
+  "ultimo_codigo": 186,
   "version": 1
 }
