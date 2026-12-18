@@ -145,7 +145,7 @@
     }
   },
   "revisiones_carga_lenta": 0,
-  "revisiones_sin_cargar": 0,
+  "revisiones_sin_cargar": 1,
   "sin_conexion_desde": null,
   "ultima_corriente_max": 27.0,
   "ultimas_alertas": {
@@ -171,6 +171,6 @@
     "verificacion-2026-12-16T18:15:21+00:00": "2026-12-16T18:30:35+00:00",
     "verificacion-2026-12-17T22:00:30+00:00": "2026-12-17T22:15:18+00:00"
   },
-  "ultimo_codigo": 181,
+  "ultimo_codigo": 194,
   "version": 1
 }
