@@ -23,8 +23,8 @@ concurrency:
 jobs:
   revisar:
     runs-on: ubuntu-latest
-    # Holgura para los reintentos ante errores pasajeros de la nube de Wallbox.
-    timeout-minutes: 5
+    # Holgura para los reintentos y para las relecturas dentro de la misma corrida.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
 

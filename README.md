@@ -13,9 +13,10 @@ Cada 15 minutos el workflow `.github/workflows/watchdog.yml` corre `watchdog.py`
    la corriente máxima, la corriente disponible por power sharing y si el auto está conectado.
 3. **Actúa sólo si:**
    - el cargador está en error (códigos 14, 15 o 187, «falla del medidor»): reinicia de inmediato, o
-   - el auto está conectado, la carga debería estar activa y lleva **2 revisiones seguidas** sin cargar
-     (estado 164 «Esperando», o «Cargando» con 0 kW). En ese caso escala de a un paso por revisión:
-     primero **reanuda** la carga, después **pausa y reanuda**, y sólo si sigue sin cargar **reinicia**.
+   - el auto está conectado, la carga debería estar activa y no está cargando (estado 164 «Esperando»,
+     o «Cargando» con 0 kW). La primera vez que lo ve, espera 3 minutos y vuelve a leer **en la misma
+     corrida**; si sigue igual, **pausa y reanuda** la carga y a los 2 minutos comprueba si volvió.
+     Sólo si en la revisión siguiente sigue sin cargar, **reinicia**.
      Registra en `state.json` (`resultados`) qué paso resolvió cada vez.
 4. **No reinicia** si la batería está llena (180/181), la carga está pausada (178/182), hay una carga
    programada esperando su horario (177/179), o el cargador está en cola por power sharing, Power Boost
@@ -34,8 +35,8 @@ le llegan.
 Por correo (Resend) y al celular (ntfy). Avisa cuando reinicia, si el reinicio funcionó (o si después el
 auto sigue sin cargar, por ejemplo en pausa), con prioridad alta si hay 2 o más fallas en 24 horas, si se
 alcanza el límite de reinicios, si falla el login 3 veces seguidas y si el cargador lleva más de 60 minutos
-sin conexión a internet (y otra vez cuando vuelve). Cuando reanudar o pausar y reanudar destraba la carga,
-avisa «carga destrabada sin reiniciar».
+sin conexión a internet (y otra vez cuando vuelve). Cuando pausar y reanudar destraba la carga,
+avisa «carga destrabada sin reiniciar» (en ntfy con prioridad baja, para que no suene de noche).
 
 Además avisa, **sin actuar**, si la carga va a menos de la mitad de la corriente permitida durante
 3 revisiones seguidas, o si la corriente máxima del cargador baja (por ejemplo, de 32 a 21 A). La misma alerta no se repite antes de 6 horas. En modo prueba llevan el prefijo «[PRUEBA]».
@@ -69,7 +70,9 @@ Para pasar a modo real: *Settings → Secrets and variables → Actions → Vari
 Variables de entorno que acepta `watchdog.py`: `MAX_REINICIOS_HORA` (1), `MAX_REINICIOS_DIA` (3),
 `REVISIONES_SIN_CARGAR` (2), `HORAS_ENTRE_ALERTAS` (6), `FALLOS_LOGIN_ALERTA` (3),
 `CODIGOS_ERROR` (`14,15,187`), `CODIGOS_SIN_CARGAR` (`164`), `VOLTAJE` (220),
-`MINUTOS_SIN_CONEXION` (60), `REVISIONES_CARGA_LENTA` (3), `SEGUNDOS_PAUSA` (20).
+`MINUTOS_SIN_CONEXION` (60), `REVISIONES_CARGA_LENTA` (3), `SEGUNDOS_PAUSA` (20),
+`SEGUNDOS_CONFIRMAR` (180; con 0 vuelve a esperar a la revisión siguiente), `SEGUNDOS_VERIFICAR` (120),
+`MINUTOS_ENTRE_PASOS` (10).
 
 ## Advertencia
 

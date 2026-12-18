@@ -93,6 +93,14 @@ MINUTOS_SIN_CONEXION = _int_env("MINUTOS_SIN_CONEXION", 60)
 REVISIONES_CARGA_LENTA = _int_env("REVISIONES_CARGA_LENTA", 3)
 FRACCION_CARGA_LENTA = 0.5   # "Lenta" = menos de la mitad de la corriente permitida.
 SEGUNDOS_PAUSA = _int_env("SEGUNDOS_PAUSA", 20)
+# Al ver el auto conectado sin cargar, se vuelve a leer dentro de la misma corrida
+# (en vez de esperar 15 minutos a la siguiente) para confirmar y actuar altiro.
+SEGUNDOS_CONFIRMAR = _int_env("SEGUNDOS_CONFIRMAR", 180)
+# Espera tras pausar y reanudar antes de comprobar, en la misma corrida, si la carga volvió.
+SEGUNDOS_VERIFICAR = _int_env("SEGUNDOS_VERIFICAR", 120)
+# Tiempo mínimo entre un intento y el paso siguiente (evita escalar de más si dos
+# corridas caen casi juntas, p. ej. la programada y la manual).
+MINUTOS_ENTRE_PASOS = _int_env("MINUTOS_ENTRE_PASOS", 10)
 INTENTOS_API = 3             # Login y lectura: 1 intento + 2 reintentos.
 ESPERAS_REINTENTO = (5, 15)  # Segundos entre reintentos.
 # Errores HTTP que no se reintentan (credenciales o pedido malo: reintentar no sirve).
@@ -275,7 +283,7 @@ class Alertas:
                     "topic": topico,
                     "title": titulo,
                     "message": cuerpo,
-                    "priority": {"default": 3, "high": 4, "urgent": 5}.get(prioridad, 3),
+                    "priority": {"low": 2, "default": 3, "high": 4, "urgent": 5}.get(prioridad, 3),
                     "tags": ["electric_plug"],
                 },
                 timeout=15,
@@ -290,6 +298,12 @@ class Alertas:
 
 
 # ---------------------------------------------------------------- lectura
+
+# Datos de la sesión de carga que se registran en el log para diagnosticar cortes
+# (energía entregada, duración, etc.). Sólo números: nada personal.
+CAMPOS_SESION = ("added_energy", "charging_time", "added_range", "state_of_charge",
+                 "charging_speed", "current_mode")
+
 
 def describir(codigo: int | None) -> str:
     if codigo is None:
@@ -323,6 +337,10 @@ def interpretar(status: dict) -> dict:
         "disponible_a": status.get("max_available_power"),
         "auto_conectado": codigo in CODIGOS_AUTO_CONECTADO,
         "errores": errores,
+        "sesion": {
+            k: status[k] for k in CAMPOS_SESION
+            if isinstance(status.get(k), (int, float)) and not isinstance(status.get(k), bool)
+        },
     }
 
 
@@ -376,6 +394,8 @@ def contar(estado: dict, accion: str, resultado: str) -> None:
     r[resultado] = r.get(resultado, 0) + 1
 
 
+# "reanudar" ya no se usa (Wallbox siempre la rechazaba con HTTP 403 porque la sesión
+# no estaba en pausa), pero se conserva por si quedó una pendiente en state.json.
 NOMBRE_ACCION = {"reanudar": "reanudar la carga", "pausar_reanudar": "pausar y reanudar la carga"}
 
 
@@ -406,14 +426,23 @@ def accion_suave(cliente, cid: str, accion: str, estado: dict, alertas: Alertas,
     estado["accion_por_verificar"] = {"t": iso(t), "accion": accion}
 
 
+def accion_reciente(estado: dict, t: datetime) -> bool:
+    """True si el último intento sin reiniciar se hizo hace menos de MINUTOS_ENTRE_PASOS."""
+    pendiente = estado.get("accion_por_verificar")
+    return bool(pendiente) and t - parse_t(pendiente["t"]) < timedelta(minutes=MINUTOS_ENTRE_PASOS)
+
+
 def verificar_accion(cliente, cid: str, estado: dict, info: dict, alertas: Alertas, t: datetime) -> None:
     """Revisa si la acción suave de la corrida anterior destrabó la carga."""
     pendiente = estado.get("accion_por_verificar")
     if not pendiente:
         return
-    estado["accion_por_verificar"] = None
     accion, texto = pendiente["accion"], NOMBRE_ACCION[pendiente["accion"]]
     cargando = info["codigo"] in CODIGOS_CARGANDO and info["potencia_kw"] >= POTENCIA_MINIMA_KW
+    en_pausa = info["codigo"] in {178, 182}
+    if not cargando and not en_pausa and accion_reciente(estado, t):
+        return  # Muy pronto para darla por fallida: se verifica en la próxima corrida.
+    estado["accion_por_verificar"] = None
     if cargando:
         contar(estado, accion, "ok")
         estado["paso_sin_cargar"] = 0
@@ -423,7 +452,7 @@ def verificar_accion(cliente, cid: str, estado: dict, info: dict, alertas: Alert
             "Wallbox: carga destrabada sin reiniciar",
             f"El auto estaba conectado sin cargar. El watchdog intentó {texto} y la carga volvió "
             f"({info['potencia_kw']:.1f} kW). No hizo falta reiniciar el cargador.",
-            unica=True,
+            prioridad="low", unica=True,
         )
     elif sin_cargar(info) or info["codigo"] in CODIGOS_ERROR:
         contar(estado, accion, "no")
@@ -432,7 +461,7 @@ def verificar_accion(cliente, cid: str, estado: dict, info: dict, alertas: Alert
         contar(estado, accion, "otro")
         log(f"Verificación: tras {texto} el estado es {texto_estado(info)}.")
         # Si quedó en pausa por nuestra culpa, se reanuda una vez más.
-        if accion == "pausar_reanudar" and info["codigo"] in {178, 182} and not DRY_RUN:
+        if accion == "pausar_reanudar" and en_pausa and not DRY_RUN:
             try:
                 cliente.resumeChargingSession(cid)
                 log("La carga quedó en pausa: se envió otra orden de reanudar.")
@@ -692,8 +721,23 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
     estado["fallos_login"] = 0
 
     # 2. Estado del cargador.
+    def leer() -> dict:
+        return interpretar(con_reintentos(lambda: cliente.getChargerStatus(cid), "Lectura"))
+
+    def releer(segundos: int, para: str) -> dict | None:
+        """Espera y vuelve a leer el estado dentro de la misma corrida (None si falla)."""
+        log(f"Espero {segundos} s y vuelvo a leer para {para}.")
+        time.sleep(segundos)
+        try:
+            nueva = leer()
+        except Exception as e:  # noqa: BLE001
+            log(f"No se pudo releer el estado ({type(e).__name__}, HTTP {http_de(e)}).")
+            return None
+        log(f"Relectura: {texto_estado(nueva)}, {nueva['potencia_kw']:.2f} kW.")
+        return nueva
+
     try:
-        info = interpretar(con_reintentos(lambda: cliente.getChargerStatus(cid), "Lectura"))
+        info = leer()
     except Exception as e:  # noqa: BLE001
         estado["fallos_lectura"] += 1
         codigo_http = getattr(getattr(e, "response", None), "status_code", None)
@@ -718,10 +762,22 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
         f"{info['disponible_a']} A | auto conectado: {'sí' if info['auto_conectado'] else 'no'}")
     if info["errores"]:
         log(f"Campos de error informados por la API: {info['errores']}")
+    if info["auto_conectado"] and info["sesion"]:
+        log("Sesión: " + ", ".join(f"{k}={v}" for k, v in info["sesion"].items()))
     if info["codigo"] is not None and info["codigo"] not in ESTADOS:
         log("AVISO: código de estado desconocido; no se toma ninguna acción.")
     resumen_github(f"**{hora_chile(t)}** · {texto_estado(info)} · {info['potencia_kw']:.2f} kW · "
                    f"auto {'conectado' if info['auto_conectado'] else 'no conectado'}")
+    # Primera vez que se ve el auto conectado sin cargar: en vez de esperar a la próxima
+    # corrida (15 min), se confirma con una segunda lectura a los pocos minutos.
+    if (sin_cargar(info) and estado["revisiones_sin_cargar"] == 0 and SEGUNDOS_CONFIRMAR > 0
+            and not estado.get("accion_por_verificar") and not estado.get("reinicio_por_verificar")):
+        log("Auto conectado y sin cargar: revisión 1.")
+        nueva = releer(SEGUNDOS_CONFIRMAR, "confirmar")
+        if nueva is not None:
+            info = nueva
+            if sin_cargar(info):
+                estado["revisiones_sin_cargar"] = 1  # La relectura cuenta como segunda revisión.
     estado["ultimo_codigo"] = info["codigo"]
 
     # 3. ¿Está conectado a internet? ¿Funcionó el reinicio anterior?
@@ -763,16 +819,25 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
     n_incidentes = len(incidentes_en(estado, t, 24))
     repetido = max(n_incidentes, len(reinicios_en(estado, t, 24)) + 1) >= 2
 
-    # 5a. Si la carga no parte, primero se intenta sin reiniciar: reanudar y luego pausar y reanudar.
-    pasos_suaves = ("reanudar", "pausar_reanudar")
+    # 5a. Si la carga no parte, primero se intenta sin reiniciar: pausar y reanudar.
+    pasos_suaves = ("pausar_reanudar",)
     paso = estado.get("paso_sin_cargar", 0)
+    if motivo == "auto conectado pero la carga no parte" and accion_reciente(estado, t):
+        log(f"Hubo un intento hace menos de {MINUTOS_ENTRE_PASOS} min: se espera a la próxima revisión.")
+        return 0
     if motivo == "auto conectado pero la carga no parte" and paso < len(pasos_suaves):
         accion_suave(cliente, cid, pasos_suaves[paso], estado, alertas, t)
         estado["paso_sin_cargar"] = paso + 1
-        log("Decisión: se intentó sin reiniciar; se revisa de nuevo en la próxima corrida.")
+        # Se comprueba altiro si funcionó; si aún no carga, se verifica en la próxima corrida.
+        if estado.get("accion_por_verificar") and not DRY_RUN and SEGUNDOS_VERIFICAR > 0:
+            nueva = releer(SEGUNDOS_VERIFICAR, "comprobar si la carga volvió")
+            if nueva is not None:
+                verificar_accion(cliente, cid, estado, nueva, alertas, t)
+        if estado.get("accion_por_verificar"):
+            log("Decisión: se intentó sin reiniciar; se revisa de nuevo en la próxima corrida.")
         return 0
     intentos_previos = (
-        "\nAntes se intentó reanudar y luego pausar y reanudar, sin éxito."
+        "\nAntes se intentó pausar y reanudar, sin éxito."
         if motivo == "auto conectado pero la carga no parte" else ""
     )
 
