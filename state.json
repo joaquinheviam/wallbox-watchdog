@@ -1,7 +1,7 @@
 {
   "accion_por_verificar": null,
   "aviso_sin_conexion": false,
-  "en_incidente": false,
+  "en_incidente": true,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
@@ -88,12 +88,22 @@
       "motivo": "auto conectado pero la carga no parte",
       "prueba": false,
       "t": "2026-12-18T08:45:23+00:00"
+    },
+    {
+      "codigo": 14,
+      "motivo": "cargador en estado de error",
+      "prueba": false,
+      "t": "2026-12-19T21:15:28+00:00"
     }
   ],
   "latido": "2026-12-19",
   "limite_avisado": false,
   "paso_sin_cargar": 0,
-  "reinicio_por_verificar": null,
+  "reinicio_por_verificar": {
+    "codigo": 14,
+    "motivo": "cargador en estado de error",
+    "t": "2026-12-19T21:15:28+00:00"
+  },
   "reinicios": [
     {
       "codigo": 194,
@@ -129,6 +139,13 @@
       "ok": true,
       "prueba": false,
       "t": "2026-12-17T22:00:30+00:00"
+    },
+    {
+      "codigo": 14,
+      "motivo": "cargador en estado de error",
+      "ok": true,
+      "prueba": false,
+      "t": "2026-12-19T21:15:28+00:00"
     }
   ],
   "resultados": {
@@ -164,6 +181,7 @@
     "reinicio-2026-12-15T04:30:24+00:00": "2026-12-15T04:30:24+00:00",
     "reinicio-2026-12-16T18:15:21+00:00": "2026-12-16T18:15:21+00:00",
     "reinicio-2026-12-17T22:00:30+00:00": "2026-12-17T22:00:30+00:00",
+    "reinicio-2026-12-19T21:15:28+00:00": "2026-12-19T21:15:28+00:00",
     "sin-conexion": "2026-12-19T19:45:24+00:00",
     "verificacion-2026-12-14T21:45:22+00:00": "2026-12-14T22:00:29+00:00",
     "verificacion-2026-12-15T03:30:22+00:00": "2026-12-15T03:45:18+00:00",
@@ -171,6 +189,6 @@
     "verificacion-2026-12-16T18:15:21+00:00": "2026-12-16T18:30:35+00:00",
     "verificacion-2026-12-17T22:00:30+00:00": "2026-12-17T22:15:18+00:00"
   },
-  "ultimo_codigo": 194,
+  "ultimo_codigo": 14,
   "version": 1
 }
