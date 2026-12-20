@@ -86,6 +86,8 @@ CODIGOS_SIN_CONEXION = _set_env("CODIGOS_SIN_CONEXION", {0})
 
 MAX_REINICIOS_HORA = _int_env("MAX_REINICIOS_HORA", 1)
 MAX_REINICIOS_DIA = _int_env("MAX_REINICIOS_DIA", 3)
+# Ante un estado de error (CODIGOS_ERROR) reiniciar rara vez ayuda: se intenta una vez y se avisa.
+MAX_REINICIOS_ERROR = _int_env("MAX_REINICIOS_ERROR", 1)
 REVISIONES_SIN_CARGAR = _int_env("REVISIONES_SIN_CARGAR", 2)
 FALLOS_LOGIN_ALERTA = _int_env("FALLOS_LOGIN_ALERTA", 3)
 HORAS_ENTRE_ALERTAS = _int_env("HORAS_ENTRE_ALERTAS", 6)
@@ -167,6 +169,7 @@ ESTADO_INICIAL = {
     "ultima_corriente_max": None,
     "resultados": {},
     "limite_avisado": False,
+    "error_avisado": False,
     "ultimas_alertas": {},
 }
 
@@ -214,6 +217,12 @@ def reinicios_en(estado: dict, t: datetime, horas: int) -> list[dict]:
         r for r in estado["reinicios"]
         if parse_t(r["t"]) >= desde and bool(r.get("prueba")) == DRY_RUN
     ]
+
+
+def error_agotado(estado: dict, t: datetime) -> bool:
+    """True si ya se usaron en 24 h los reinicios permitidos por estado de error."""
+    n = sum(1 for r in reinicios_en(estado, t, 24) if r.get("codigo") in CODIGOS_ERROR)
+    return n >= MAX_REINICIOS_ERROR
 
 
 def incidentes_en(estado: dict, t: datetime, horas: int) -> list[dict]:
@@ -623,13 +632,18 @@ def verificar_reinicio(estado: dict, info: dict, alertas: Alertas, t: datetime) 
 
     if info["codigo"] in CODIGOS_ERROR or sin_cargar(info):
         contar(estado, "reiniciar", "no")
+        no_insiste = info["codigo"] in CODIGOS_ERROR and error_agotado(estado, t)
+        if no_insiste:
+            estado["error_avisado"] = True  # Este aviso ya cubre el episodio.
         log(f"Verificación: el reinicio de las {hora} NO resolvió el problema.")
         alertas.enviar(
             f"verificacion-{pendiente['t']}",
             "Wallbox: el problema sigue" if DRY_RUN else "Wallbox: el reinicio no funcionó",
             f"El reinicio de las {hora} no resolvió el problema.\n"
             f"Problema original: {pendiente['motivo']} (código {pendiente['codigo']}).\n"
-            f"Estado actual: {texto_estado(info)}.",
+            f"Estado actual: {texto_estado(info)}."
+            + ("\nEl watchdog no volverá a reiniciar por este error. Mira el código en la app de "
+               "Wallbox y no sigas cargando mientras la luz esté roja." if no_insiste else ""),
             prioridad="high", unica=True,
         )
     else:
@@ -808,6 +822,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
         estado["en_incidente"] = False
         estado["paso_sin_cargar"] = 0
         estado["limite_avisado"] = False
+        estado["error_avisado"] = False
         log("Decisión: no hace falta reiniciar.")
         return 0
 
@@ -842,6 +857,25 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
     )
 
     # 5. Protección anti-bucle.
+    # Estado de error: un solo reinicio en 24 h. Si sigue o vuelve, se avisa una vez por episodio.
+    if info["codigo"] in CODIGOS_ERROR and (error_agotado(estado, t) or estado.get("error_avisado")):
+        if estado.get("reinicio_por_verificar"):
+            log("Reinicio reciente por verificar: se espera a la próxima revisión.")
+        elif estado.get("error_avisado") or estado.get("limite_avisado"):
+            log("Sigue en error y ya se avisó: no se reinicia más ni se repite el aviso.")
+        else:
+            log("El error volvió y ya se reinició por error en 24 h: sólo se avisa.")
+            estado["error_avisado"] = True
+            alertas.enviar(
+                "error-vuelve",
+                "Wallbox: el cargador volvió a error",
+                f"Estado: {texto_estado(info)}.\n"
+                "Ya se reinició por error en las últimas 24 horas, así que el watchdog no lo "
+                "reinicia de nuevo. Mira el código en la app de Wallbox y no sigas cargando "
+                "mientras la luz esté roja.",
+                prioridad="high",
+            )
+        return 0
     if len(reinicios_en(estado, t, 24)) >= MAX_REINICIOS_DIA:
         log(f"LÍMITE: ya hubo {MAX_REINICIOS_DIA} reinicios en 24 h. No se reinicia más.")
         # Un solo aviso (y una sola corrida en rojo) por episodio: después, silencio

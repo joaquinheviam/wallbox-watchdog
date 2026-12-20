@@ -12,7 +12,7 @@ Cada 15 minutos el workflow `.github/workflows/watchdog.yml` corre `watchdog.py`
 2. Registra en el log el código y la descripción del estado, la potencia (y la corriente aproximada a 220 V),
    la corriente máxima, la corriente disponible por power sharing y si el auto está conectado.
 3. **Actúa sólo si:**
-   - el cargador está en error (códigos 14, 15 o 187, «falla del medidor»): reinicia de inmediato, o
+   - el cargador está en error (códigos 14, 15 o 187, «falla del medidor»): reinicia una sola vez en 24 horas y avisa; si sigue o vuelve, sólo avisa, o
    - el auto está conectado, la carga debería estar activa y no está cargando (estado 164 «Esperando»,
      o «Cargando» con 0 kW). La primera vez que lo ve, espera 3 minutos y vuelve a leer **en la misma
      corrida**; si sigue igual, **pausa y reanuda** la carga y a los 2 minutos comprueba si volvió.
@@ -67,7 +67,7 @@ Para pasar a modo real: *Settings → Secrets and variables → Actions → Vari
 
 ## Ajustes opcionales
 
-Variables de entorno que acepta `watchdog.py`: `MAX_REINICIOS_HORA` (1), `MAX_REINICIOS_DIA` (3),
+Variables de entorno que acepta `watchdog.py`: `MAX_REINICIOS_HORA` (1), `MAX_REINICIOS_DIA` (3), `MAX_REINICIOS_ERROR` (1),
 `REVISIONES_SIN_CARGAR` (2), `HORAS_ENTRE_ALERTAS` (6), `FALLOS_LOGIN_ALERTA` (3),
 `CODIGOS_ERROR` (`14,15,187`), `CODIGOS_SIN_CARGAR` (`164`), `VOLTAJE` (220),
 `MINUTOS_SIN_CONEXION` (60), `REVISIONES_CARGA_LENTA` (3), `SEGUNDOS_PAUSA` (20),
