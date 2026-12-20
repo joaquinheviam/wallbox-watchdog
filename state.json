@@ -1,8 +1,8 @@
 {
   "accion_por_verificar": null,
   "aviso_sin_conexion": false,
-  "en_incidente": false,
-  "error_avisado": false,
+  "en_incidente": true,
+  "error_avisado": true,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
@@ -101,6 +101,12 @@
       "motivo": "cargador en estado de error",
       "prueba": false,
       "t": "2026-12-20T01:00:35+00:00"
+    },
+    {
+      "codigo": 14,
+      "motivo": "cargador en estado de error",
+      "prueba": false,
+      "t": "2026-12-20T14:56:02+00:00"
     }
   ],
   "latido": "2026-12-20",
@@ -193,6 +199,7 @@
     "conexion-2026-12-18T12:00:33+00:00": "2026-12-19T21:00:31+00:00",
     "conexion-2026-12-20T05:15:25+00:00": "2026-12-20T14:54:17+00:00",
     "corriente-max": "2026-12-20T04:15:20+00:00",
+    "error-vuelve": "2026-12-20T14:56:02+00:00",
     "limite": "2026-12-20T01:04:25+00:00",
     "reinicio-2026-12-14T21:45:22+00:00": "2026-12-14T21:45:22+00:00",
     "reinicio-2026-12-15T03:30:22+00:00": "2026-12-15T03:30:22+00:00",
@@ -212,6 +219,6 @@
     "verificacion-2026-12-19T22:15:36+00:00": "2026-12-19T22:30:30+00:00",
     "verificacion-2026-12-20T01:00:35+00:00": "2026-12-20T01:15:23+00:00"
   },
-  "ultimo_codigo": 181,
+  "ultimo_codigo": 14,
   "version": 1
 }
