@@ -1,6 +1,6 @@
 {
   "accion_por_verificar": null,
-  "aviso_sin_conexion": false,
+  "aviso_sin_conexion": true,
   "en_incidente": false,
   "error_avisado": false,
   "fallos_lectura": 0,
@@ -201,7 +201,7 @@
     "reinicio-2026-12-19T21:15:28+00:00": "2026-12-19T21:15:28+00:00",
     "reinicio-2026-12-19T22:15:36+00:00": "2026-12-19T22:15:36+00:00",
     "reinicio-2026-12-20T01:00:35+00:00": "2026-12-20T01:00:35+00:00",
-    "sin-conexion": "2026-12-19T19:45:24+00:00",
+    "sin-conexion": "2026-12-20T06:15:41+00:00",
     "verificacion-2026-12-14T21:45:22+00:00": "2026-12-14T22:00:29+00:00",
     "verificacion-2026-12-15T03:30:22+00:00": "2026-12-15T03:45:18+00:00",
     "verificacion-2026-12-15T04:30:24+00:00": "2026-12-15T04:45:17+00:00",
