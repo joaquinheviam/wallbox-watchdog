@@ -2,6 +2,7 @@
   "accion_por_verificar": null,
   "aviso_sin_conexion": false,
   "en_incidente": true,
+  "error_avisado": false,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
