@@ -105,11 +105,7 @@
   "latido": "2026-12-19",
   "limite_avisado": true,
   "paso_sin_cargar": 0,
-  "reinicio_por_verificar": {
-    "codigo": 14,
-    "motivo": "cargador en estado de error",
-    "t": "2026-12-20T01:00:35+00:00"
-  },
+  "reinicio_por_verificar": null,
   "reinicios": [
     {
       "codigo": 194,
@@ -175,7 +171,7 @@
       "otro": 2
     },
     "reiniciar": {
-      "no": 3,
+      "no": 4,
       "ok": 2,
       "otro": 2
     }
@@ -211,7 +207,8 @@
     "verificacion-2026-12-16T18:15:21+00:00": "2026-12-16T18:30:35+00:00",
     "verificacion-2026-12-17T22:00:30+00:00": "2026-12-17T22:15:18+00:00",
     "verificacion-2026-12-19T21:15:28+00:00": "2026-12-19T21:30:23+00:00",
-    "verificacion-2026-12-19T22:15:36+00:00": "2026-12-19T22:30:30+00:00"
+    "verificacion-2026-12-19T22:15:36+00:00": "2026-12-19T22:30:30+00:00",
+    "verificacion-2026-12-20T01:00:35+00:00": "2026-12-20T01:15:23+00:00"
   },
   "ultimo_codigo": 14,
   "version": 1
