@@ -10,12 +10,6 @@
       "codigo": 194,
       "motivo": "auto conectado pero la carga no parte",
       "prueba": false,
-      "t": "2026-12-14T01:45:27+00:00"
-    },
-    {
-      "codigo": 194,
-      "motivo": "auto conectado pero la carga no parte",
-      "prueba": false,
       "t": "2026-12-14T21:15:20+00:00"
     },
     {
@@ -192,7 +186,7 @@
   "revisiones_carga_lenta": 0,
   "revisiones_sin_cargar": 0,
   "sin_conexion_desde": null,
-  "ultima_corriente_max": 20.0,
+  "ultima_corriente_max": 6.0,
   "ultimas_alertas": {
     "accion-2026-12-14T02:00:24+00:00": "2026-12-14T02:15:20+00:00",
     "accion-2026-12-15T01:45:26+00:00": "2026-12-15T02:00:27+00:00",
@@ -204,7 +198,7 @@
     "conexion-2026-12-15T22:30:24+00:00": "2026-12-16T10:15:22+00:00",
     "conexion-2026-12-18T12:00:33+00:00": "2026-12-19T21:00:31+00:00",
     "conexion-2026-12-20T05:15:25+00:00": "2026-12-20T14:54:17+00:00",
-    "corriente-max": "2026-12-20T04:15:20+00:00",
+    "corriente-max": "2026-12-21T01:45:43+00:00",
     "error-vuelve": "2026-12-20T23:15:25+00:00",
     "limite": "2026-12-20T01:04:25+00:00",
     "reinicio-2026-12-14T21:45:22+00:00": "2026-12-14T21:45:22+00:00",
