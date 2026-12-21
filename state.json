@@ -1,8 +1,8 @@
 {
   "accion_por_verificar": null,
   "aviso_sin_conexion": false,
-  "en_incidente": true,
-  "error_avisado": true,
+  "en_incidente": false,
+  "error_avisado": false,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
@@ -225,6 +225,6 @@
     "verificacion-2026-12-19T22:15:36+00:00": "2026-12-19T22:30:30+00:00",
     "verificacion-2026-12-20T01:00:35+00:00": "2026-12-20T01:15:23+00:00"
   },
-  "ultimo_codigo": 14,
+  "ultimo_codigo": 161,
   "version": 1
 }
