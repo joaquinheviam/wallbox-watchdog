@@ -1,17 +1,11 @@
 {
   "accion_por_verificar": null,
   "aviso_sin_conexion": false,
-  "en_incidente": true,
-  "error_avisado": true,
+  "en_incidente": false,
+  "error_avisado": false,
   "fallos_lectura": 0,
   "fallos_login": 0,
   "incidentes": [
-    {
-      "codigo": 194,
-      "motivo": "auto conectado pero la carga no parte",
-      "prueba": false,
-      "t": "2026-12-17T01:30:27+00:00"
-    },
     {
       "codigo": 194,
       "motivo": "auto conectado pero la carga no parte",
@@ -164,6 +158,6 @@
     "verificacion-2026-12-20T01:00:35+00:00": "2026-12-20T01:15:23+00:00",
     "verificacion-2026-12-23T17:00:37+00:00": "2026-12-23T17:15:23+00:00"
   },
-  "ultimo_codigo": 14,
+  "ultimo_codigo": 161,
   "version": 1
 }
