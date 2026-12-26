@@ -137,13 +137,21 @@ def hora_chile(t: datetime) -> str:
     return t.astimezone(TZ_CHILE).strftime("%d-%m-%Y %H:%M")
 
 
+# El repositorio es público: en GitHub sólo se publican errores técnicos. El estado del
+# cargador y del auto (que delata cuándo hay gente en casa) se ve sólo al correrlo local.
+EN_GITHUB = os.environ.get("GITHUB_ACTIONS") == "true"
+PUBLICABLES = ("ERROR", "AVISO", "Watchdog Wallbox", "Prueba de alertas", "Wallbox rechazó")
+
+
 def log(msg: str) -> None:
+    if EN_GITHUB and not msg.startswith(PUBLICABLES):
+        return
     print(f"[{hora_chile(ahora_utc())}] {limpiar(msg)}", flush=True)
 
 
 def resumen_github(linea: str) -> None:
     ruta = os.environ.get("GITHUB_STEP_SUMMARY")
-    if ruta:
+    if ruta and not EN_GITHUB:
         with open(ruta, "a", encoding="utf-8") as f:
             f.write(limpiar(linea) + "\n")
 
@@ -153,7 +161,6 @@ def resumen_github(linea: str) -> None:
 ESTADO_INICIAL = {
     "version": 1,
     "latido": None,
-    "ultimo_codigo": None,
     "revisiones_sin_cargar": 0,
     "en_incidente": False,
     "fallos_login": 0,
@@ -792,7 +799,7 @@ def revisar(Wallbox, estado: dict, alertas: Alertas, t: datetime) -> int:
             info = nueva
             if sin_cargar(info):
                 estado["revisiones_sin_cargar"] = 1  # La relectura cuenta como segunda revisión.
-    estado["ultimo_codigo"] = info["codigo"]
+    estado.pop("ultimo_codigo", None)  # Ya no se guarda: state.json es público.
 
     # 3. ¿Está conectado a internet? ¿Funcionó el reinicio anterior?
     revisar_conexion(estado, info, alertas, t)
