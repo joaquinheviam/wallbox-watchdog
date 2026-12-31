@@ -10,12 +10,6 @@
       "codigo": 14,
       "motivo": "cargador en estado de error",
       "prueba": false,
-      "t": "2026-12-24T00:30:47+00:00"
-    },
-    {
-      "codigo": 14,
-      "motivo": "cargador en estado de error",
-      "prueba": false,
       "t": "2026-12-30T17:00:33+00:00"
     }
   ],
@@ -49,7 +43,6 @@
   "sin_conexion_desde": null,
   "ultima_corriente_max": 20.0,
   "ultimas_alertas": {
-    "error-vuelve": "2026-12-24T00:30:47+00:00",
     "reinicio-2026-12-30T17:00:33+00:00": "2026-12-30T17:00:33+00:00",
     "verificacion-2026-12-30T17:00:33+00:00": "2026-12-30T17:15:23+00:00"
   },
